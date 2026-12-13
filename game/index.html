@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Golden Hour Fishing — a tiny lake, big dreams</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;background:#0b2a3f;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;color:#fff}
+  #wrap{position:relative;width:100%;height:100%}
+  canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer}
+  .hud{position:absolute;pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.55);z-index:5}
+  #topbar{top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:14px 18px;gap:10px}
+  .panel{background:rgba(6,32,48,.55);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:10px 14px}
+  #title{font-size:20px;font-weight:800;letter-spacing:.5px}
+  #title small{display:block;font-size:11px;font-weight:600;opacity:.8;letter-spacing:1.5px;text-transform:uppercase}
+  #stats{display:flex;gap:10px;text-align:center}
+  .stat b{display:block;font-size:22px;line-height:1}
+  .stat span{font-size:10px;text-transform:uppercase;letter-spacing:1px;opacity:.85}
+  #timerbar{top:86px;left:50%;transform:translateX(-50%);width:min(420px,70vw);height:10px;background:rgba(255,255,255,.18);border-radius:99px;overflow:hidden}
+  #timerfill{height:100%;width:100%;background:linear-gradient(90deg,#ffd166,#ff8c42);border-radius:99px;transition:width .2s linear}
+  #msg{bottom:118px;left:50%;transform:translateX(-50%);font-size:clamp(18px,3.4vw,28px);font-weight:800;text-align:center;width:92vw}
+  #hint{bottom:86px;left:50%;transform:translateX(-50%);font-size:14px;opacity:.92;text-align:center;width:92vw}
+  #powerwrap{bottom:26px;left:50%;transform:translateX(-50%);width:min(440px,78vw);text-align:center}
+  #powerlabel{font-size:11px;letter-spacing:2px;text-transform:uppercase;margin-bottom:6px;opacity:.9}
+  #powerbar{height:18px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);border-radius:99px;overflow:hidden}
+  #powerfill{height:100%;width:0%;background:linear-gradient(90deg,#4cc9f0,#80ed99,#ffd166,#ef476f)}
+  #tensionwrap{bottom:26px;left:50%;transform:translateX(-50%);width:min(440px,78vw);text-align:center;display:none}
+  #tensionbar{position:relative;height:18px;background:linear-gradient(90deg,#4361ee 0 45%,#80ed99 45% 78%,#ef476f 78% 100%);border:1px solid rgba(255,255,255,.35);border-radius:99px}
+  #tensionmark{position:absolute;top:-4px;width:6px;height:24px;background:#fff;border-radius:3px;box-shadow:0 0 8px #000;left:0%}
+  #log{top:110px;right:14px;width:190px;font-size:12.5px}
+  #log h3{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px;opacity:.9}
+  #log ul{list-style:none;max-height:38vh;overflow:hidden}
+  #log li{padding:3px 0;border-bottom:1px dashed rgba(255,255,255,.15);display:flex;justify-content:space-between}
+  #overlay{position:absolute;inset:0;background:rgba(4,24,38,.72);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:10;padding:18px}
+  .card{max-width:560px;width:100%;background:linear-gradient(160deg,rgba(10,52,74,.96),rgba(6,32,48,.96));border:1px solid rgba(255,255,255,.22);border-radius:22px;padding:28px 30px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+  .card h1{font-size:clamp(28px,6vw,42px);margin-bottom:4px}
+  .card h2{font-size:15px;font-weight:600;opacity:.85;margin-bottom:16px}
+  .card p{font-size:15px;line-height:1.55;margin:8px 0;text-align:left}
+  .card .keys{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+  .key{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-bottom-width:3px;border-radius:8px;padding:5px 11px;font-size:13px;font-weight:700}
+  button{pointer-events:auto;background:linear-gradient(180deg,#ffd166,#ff9f1c);color:#3a2400;border:none;border-radius:99px;padding:14px 38px;font-size:18px;font-weight:800;cursor:pointer;box-shadow:0 8px 24px rgba(255,159,28,.4);transition:transform .12s}
+  button:hover{transform:translateY(-2px) scale(1.03)}
+  #species{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:12px 0;font-size:12.5px}
+  #species span{background:rgba(255,255,255,.09);padding:5px 10px;border-radius:99px}
+  #mute{position:absolute;bottom:16px;right:16px;z-index:6;pointer-events:auto;background:rgba(6,32,48,.6);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:99px;width:44px;height:44px;font-size:19px;padding:0;box-shadow:none}
+  @media(max-width:640px){#log{display:none}#title{font-size:16px}.stat b{font-size:17px}}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+
+  <div class="hud" id="topbar">
+    <div class="panel" id="title">🎣 Golden Hour Fishing<small>one lake · ninety seconds</small></div>
+    <div class="panel" id="stats">
+      <div class="stat"><b id="score">0</b><span>points</span></div>
+      <div class="stat"><b id="caught">0</b><span>caught</span></div>
+      <div class="stat"><b id="coins">0</b><span>coins 🪙</span></div>
+      <div class="stat"><b id="time">90</b><span>seconds</span></div>
+    </div>
+  </div>
+  <div class="hud" id="timerbar"><div id="timerfill"></div></div>
+
+  <div class="hud panel" id="log"><h3>🧺 Today's catch log</h3><ul id="loglist"><li><span>Nothing yet…</span><span>—</span></li></ul>
+    <div style="margin-top:8px;font-weight:700" id="logtotal">Market value: 0 🪙</div></div>
+
+  <div class="hud" id="msg"></div>
+  <div class="hud" id="hint"></div>
+
+  <div class="hud" id="powerwrap"><div id="powerlabel">Hold to charge cast</div>
+    <div id="powerbar"><div id="powerfill"></div></div></div>
+  <div class="hud" id="tensionwrap"><div id="powerlabel">Line tension — keep the marker in the green!</div>
+    <div id="tensionbar"><div id="tensionmark"></div></div></div>
+
+  <button id="mute" title="Sound on/off">🔊</button>
+
+  <div id="overlay">
+    <div class="card">
+      <h1>🎣 Golden Hour Fishing</h1>
+      <h2>The lake is calm, the sun is low, and something golden is down there…</h2>
+      <p><b>1. Cast</b> — hold <b>SPACE</b> (or press &amp; hold) to charge power, release to cast. Farther casts reach deeper, rarer fish.</p>
+      <p><b>2. Hook</b> — watch the bobber. When it plunges and you see <b>❗</b>, tap fast to set the hook!</p>
+      <p><b>3. Reel</b> — hold to reel in, release to ease off. Keep line tension in the <span style="color:#80ed99;font-weight:700">green zone</span>: too much and the line snaps, too little and the fish escapes.</p>
+      <div id="species">
+        <span>🐟 Minnow · 10</span><span>🐠 Bluegill · 25</span><span>🐡 Puffer · 60</span>
+        <span>🦈 Pike · 120</span><span>👑 Golden Koi · 300</span>
+      </div>
+      <div class="keys"><span class="key">SPACE hold / release</span><span class="key">Mouse / Touch hold</span><span class="key">M mute</span></div>
+      <button id="start">Start fishing ▶</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const cv=document.getElementById('game'),ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);}
+addEventListener('resize',resize);resize();
+
+/* ---------- audio (WebAudio, no files) ---------- */
+let AC=null,muted=false;
+function audio(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+  if(AC&&AC.state==='suspended')AC.resume();return AC;}
+function tone(f,d,type='sine',v=.16,slide=0){if(muted||!audio())return;const t=AC.currentTime,
+  o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
+  if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide),t+d);
+  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d);}
+function noise(d=.25,v=.2,fc=900){if(muted||!audio())return;const n=AC.createBufferSource(),
+  b=AC.createBuffer(1,AC.sampleRate*d,AC.sampleRate),ch=b.getChannelData(0);
+  for(let i=0;i<ch.length;i++)ch[i]=(Math.random()*2-1)*(1-i/ch.length);
+  const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=fc;
+  const g=AC.createGain();g.gain.value=v;n.buffer=b;n.connect(f).connect(g).connect(AC.destination);n.start();}
+const sfx={cast(){noise(.35,.12,1400);tone(500,.3,'sine',.05,700)},
+  splash(){noise(.3,.25,700)},bite(){tone(880,.12,'square',.12);setTimeout(()=>tone(1174,.16,'square',.12),110)},
+  reel(){tone(180+Math.random()*60,.05,'sawtooth',.03)},
+  snap(){tone(900,.25,'sawtooth',.15,-800);noise(.15,.2,2000)},
+  catch(r){[523,659,784,1046].slice(0,2+r).forEach((f,i)=>setTimeout(()=>tone(f,.22,'triangle',.18),i*95))}};
+
+/* ---------- species ---------- */
+const SPECIES=[
+ {name:'Minnow',emoji:'🐟',pts:10,coins:3,depth:[.25,.55],size:16,speed:1.5,strength:.35,rarity:0,body:'#9fc5e8',belly:'#eaf4ff',fin:'#5b8dc9'},
+ {name:'Bluegill',emoji:'🐠',pts:25,coins:8,depth:[.4,.7],size:24,speed:1.25,strength:.55,rarity:1,body:'#3a86ff',belly:'#ffd166',fin:'#8338ec'},
+ {name:'Puffer',emoji:'🐡',pts:60,coins:20,depth:[.55,.85],size:27,speed:.85,strength:.8,rarity:2,body:'#ffb703',belly:'#fff3d6',fin:'#fb8500'},
+ {name:'Pike',emoji:'🦈',pts:120,coins:45,depth:[.65,.95],size:42,speed:1.7,strength:1.15,rarity:3,body:'#2a9d8f',belly:'#d8f3dc',fin:'#1d6f65'},
+ {name:'Golden Koi',emoji:'👑',pts:300,coins:150,depth:[.8,1],size:36,speed:1.1,strength:1.4,rarity:4,body:'#ffcf3f',belly:'#fff7d6',fin:'#ff8c42'}];
+function pickSpecies(depthRatio){ // deeper cast = rarer fish
+  const w=SPECIES.map((s,i)=>Math.max(.02,(1.15-i*.24))*(depthRatio>.75?(.35+i*.55):(1.2-i*.28)));
+  let r=Math.random()*w.reduce((a,b)=>a+b,0);
+  for(let i=0;i<SPECIES.length;i++){if((r-=w[i])<=0)return SPECIES[i];}
+  return SPECIES[0];}
+
+/* ---------- state ---------- */
+const G={mode:'menu',score:0,caught:0,coins:0,time:90,holding:false,power:0,powerDir:1,
+  castT:0,bobber:{x:0,y:0},biteAt:0,biteWindow:0,hooked:null,tension:0,progress:0,
+  fishDist:0,shake:0,dayT:0,log:[],best:+(localStorage.getItem('ghf-best')||0)};
+let fishes=[],bubbles=[],ripples=[],particles=[],clouds=[],birds=[];
+const waterY=()=>H*.42, dockX=()=>Math.min(210,W*.22);
+function spawnFish(){const s=SPECIES[Math.floor(Math.pow(Math.random(),1.6)*SPECIES.length)];
+  const dir=Math.random()<.5?1:-1;
+  fishes.push({s,x:dir>0?-60:W+60,y:waterY()+40+Math.random()*(H-waterY()-90),
+    dir,v:(.35+Math.random()*.7)*s.speed,ph:Math.random()*9,curious:0});}
+for(let i=0;i<14;i++)spawnFish();
+for(let i=0;i<40;i++)bubbles.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:1+Math.random()*3.5,v:.2+Math.random()*.6});
+for(let i=0;i<6;i++)clouds.push({x:Math.random()*innerWidth,y:20+Math.random()*110,s:.6+Math.random()*1.1,v:.08+Math.random()*.15});
+for(let i=0;i<5;i++)birds.push({x:Math.random()*innerWidth,y:40+Math.random()*90,v:.5+Math.random()*.6,ph:Math.random()*9});
+
+const $=id=>document.getElementById(id);
+function say(m,h=''){$('msg').textContent=m;$('hint').textContent=h;}
+function hud(){$('score').textContent=G.score;$('caught').textContent=G.caught;
+  $('coins').textContent=G.coins;$('time').textContent=Math.max(0,Math.ceil(G.time));
+  $('timerfill').style.width=(G.time/90*100)+'%';
+  $('powerwrap').style.display=(G.mode==='aim'||G.mode==='charging')?'block':'none';
+  $('tensionwrap').style.display=G.mode==='reel'?'block':'none';
+  $('powerfill').style.width=(G.power*100)+'%';
+  $('tensionmark').style.left=`calc(${Math.min(1,G.tension)*100}% - 3px)`;}
+function addLog(s,kg){G.log.unshift({s,kg});const ul=$('loglist');ul.innerHTML='';
+  G.log.slice(0,9).forEach(e=>{const li=document.createElement('li');
+    li.innerHTML=`<span>${e.s.emoji} ${e.s.name} ${e.kg}kg</span><span>${e.s.coins}🪙</span>`;ul.appendChild(li);});
+  $('logtotal').textContent=`Market value: ${G.coins} 🪙`;}
+
+/* ---------- flow ---------- */
+function startGame(){Object.assign(G,{mode:'aim',score:0,caught:0,coins:0,time:90,power:0,log:[],hooked:null});
+  $('overlay').style.display='none';$('loglist').innerHTML='<li><span>Nothing yet…</span><span>—</span></li>';
+  $('logtotal').textContent='Market value: 0 🪙';
+  say('Hold to charge your cast 🎯','Release to cast — farther = deeper = rarer fish');hud();}
+function cast(){G.mode='casting';G.castT=0;sfx.cast();
+  const reach=.28+G.power*.62;G.targetX=dockX()+90+reach*(W-dockX()-140);
+  G.depthRatio=G.power;say('','');}
+function landBobber(){G.mode='waiting';G.bobber.x=G.targetX;G.bobber.y=waterY()+6;
+  ripples.push({x:G.bobber.x,y:waterY()+8,r:4,a:.8});sfx.splash();
+  G.biteAt=performance.now()+1400+Math.random()*3200;
+  fishes.forEach(f=>f.curious=Math.random()<.55?1:0);
+  say('Waiting for a bite… 👀','Tap the instant the bobber plunges!');}
+function bite(){G.mode='bite';G.biteWindow=performance.now()+850;sfx.bite();
+  ripples.push({x:G.bobber.x,y:waterY()+8,r:6,a:1});
+  say('❗ BITE! TAP NOW! ❗','');}
+function hook(){const s=pickSpecies(G.depthRatio);
+  G.hooked={s,x:G.bobber.x,y:waterY()+70+Math.random()*120,ph:0,fight:0};
+  G.mode='reel';G.tension=.35;G.progress=0;G.fishDist=1;sfx.splash();
+  say(`Hooked a ${s.name}! ${s.emoji}`,'Hold to reel · release to ease · stay in the green');}
+function resolveCatch(){const s=G.hooked.s,kg=(s.size/28*(0.7+Math.random()*.8)).toFixed(1);
+  G.score+=s.pts;G.coins+=s.coins;G.caught++;addLog(s,kg);sfx.catch(s.rarity);
+  burst(G.hooked.x,waterY()-10,s.body,26);
+  say(`${s.emoji} Caught a ${s.name}! +${s.pts} pts · ${kg}kg`,`Sold at market for ${s.coins} 🪙 — hold to cast again`);
+  G.hooked=null;G.mode='aim';G.power=0;}
+function loseFish(why){sfx.snap();say(why,'Hold to cast again');G.hooked=null;G.mode='aim';G.power=0;G.shake=8;}
+function endGame(){G.mode='over';const isBest=G.score>G.best;
+  if(isBest){G.best=G.score;localStorage.setItem('ghf-best',G.best);}
+  const rows=G.log.length?G.log.map(e=>`<p style="text-align:center">${e.s.emoji} ${e.s.name} — ${e.kg}kg · ${e.s.coins}🪙</p>`).join(''):'<p style="text-align:center">No fish today. The lake keeps its secrets…</p>';
+  $('overlay').innerHTML=`<div class="card"><h1>🌅 Sunset!</h1><h2>The day's fishing is done</h2>
+    <p style="text-align:center;font-size:20px"><b>${G.score} points</b> · ${G.caught} fish · ${G.coins} 🪙</p>
+    ${isBest?'<p style="text-align:center">🏆 New personal best!</p>':`<p style="text-align:center;opacity:.85">Personal best: ${G.best} points</p>`}
+    <div style="max-height:30vh;overflow:auto;margin:10px 0">${rows}</div>
+    <button onclick="location.reload()">Fish another day ↻</button></div>`;
+  $('overlay').style.display='flex';say('','');}
+function burst(x,y,color,n){for(let i=0;i<n;i++)particles.push({x,y,vx:(Math.random()-.5)*7,
+  vy:-Math.random()*6-1,g:.22,life:1,color,r:2+Math.random()*3.5});}
+
+/* ---------- input ---------- */
+function press(){audio();if(G.mode==='menu'||G.mode==='over')return;G.holding=true;
+  if(G.mode==='aim'){G.mode='charging';G.power=0;G.powerDir=1;say('Charging…','Release to cast!');}
+  else if(G.mode==='bite'){hook();}
+  else if(G.mode==='waiting'){say('Too soon! You scared it off 😅','Wait for the ❗ — hold to cast again');
+    G.mode='aim';G.power=0;}}
+function release(){G.holding=false;
+  if(G.mode==='charging')cast();}
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat){e.preventDefault();press();}
+  if(e.key==='m'||e.key==='M')toggleMute();});
+addEventListener('keyup',e=>{if(e.code==='Space'){e.preventDefault();release();}});
+cv.addEventListener('pointerdown',e=>{e.preventDefault();press();});
+addEventListener('pointerup',release);
+$('start').addEventListener('click',()=>{audio();startGame();});
+function toggleMute(){muted=!muted;$('mute').textContent=muted?'🔇':'🔊';}
+$('mute').addEventListener('click',e=>{e.stopPropagation();toggleMute();});
+
+/* ---------- drawing ---------- */
+function lerp(a,b,t){return a+(b-a)*t}
+function mix(c1,c2,t){return `rgb(${c1.map((v,i)=>Math.round(lerp(v,c2[i],t))).join(',')})`}
+function drawFishShape(x,y,s,dir,t,alpha=1){ctx.save();ctx.translate(x,y);ctx.scale(dir,1);
+  ctx.globalAlpha=alpha;const wag=Math.sin(t*7+x*.02)*.18,L=s.size;
+  ctx.fillStyle=s.fin;ctx.beginPath(); // tail
+  ctx.moveTo(-L*.75,0);ctx.lineTo(-L*1.25,-L*.42+wag*L);ctx.lineTo(-L*1.25,L*.42+wag*L);ctx.closePath();ctx.fill();
+  const g=ctx.createLinearGradient(0,-L*.45,0,L*.45);g.addColorStop(0,s.body);g.addColorStop(1,s.belly);
+  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(0,0,L*.85,L*.42,0,0,7);ctx.fill();
+  ctx.fillStyle=s.fin;ctx.beginPath();ctx.ellipse(-L*.05,-L*.4,L*.34,L*.18,-.5,0,7);ctx.fill(); // dorsal
+  ctx.beginPath();ctx.ellipse(L*.12,L*.22,L*.3,L*.13,.6+wag,0,7);ctx.fill(); // pectoral
+  if(s.rarity===4){ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=2;
+    [-.35,0,.35].forEach(o=>{ctx.beginPath();ctx.arc(L*o,0,L*.3,-1.1,1.1);ctx.stroke();});}
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(L*.52,-L*.12,L*.13,0,7);ctx.fill();
+  ctx.fillStyle='#10222e';ctx.beginPath();ctx.arc(L*.56,-L*.12,L*.07,0,7);ctx.fill();
+  ctx.strokeStyle='rgba(16,34,46,.5)';ctx.lineWidth=1.6;ctx.beginPath();
+  ctx.arc(L*.78,L*.08,L*.12,.4,2.2);ctx.stroke();ctx.restore();}
+function drawScene(t,dt){
+  const day=G.mode==='menu'?.25:1-G.time/90; // 0 noon -> 1 sunset
+  const sky=ctx.createLinearGradient(0,0,0,waterY());
+  sky.addColorStop(0,mix([64,145,220],[43,45,98],day));
+  sky.addColorStop(.65,mix([140,200,240],[244,140,90],day));
+  sky.addColorStop(1,mix([210,240,250],[255,190,110],day));
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,waterY()+2);
+  // sun
+  const sx=W*.78,sy=lerp(H*.12,waterY()-14,day);
+  const sg=ctx.createRadialGradient(sx,sy,4,sx,sy,90);
+  sg.addColorStop(0,'rgba(255,240,180,.95)');sg.addColorStop(.25,'rgba(255,200,90,.55)');sg.addColorStop(1,'rgba(255,180,80,0)');
+  ctx.fillStyle=sg;ctx.beginPath();ctx.arc(sx,sy,90,0,7);ctx.fill();
+  ctx.fillStyle='#fff3b0';ctx.beginPath();ctx.arc(sx,sy,26,0,7);ctx.fill();
+  // clouds & birds
+  ctx.fillStyle='rgba(255,255,255,.85)';
+  clouds.forEach(c=>{c.x+=c.v;if(c.x>W+140)c.x=-140;
+    [[0,0,34],[30,4,26],[-30,5,24],[8,-12,24]].forEach(([ox,oy,r])=>{
+      ctx.beginPath();ctx.arc(c.x+ox*c.s,c.y+oy*c.s,r*c.s,0,7);ctx.fill();});});
+  ctx.strokeStyle='rgba(30,50,70,.8)';ctx.lineWidth=2;
+  birds.forEach(b=>{b.x+=b.v;if(b.x>W+30){b.x=-30;b.y=40+Math.random()*90;}
+    const f=Math.sin(t*9+b.ph)*5;ctx.beginPath();
+    ctx.moveTo(b.x-9,b.y+f);ctx.quadraticCurveTo(b.x-3,b.y-3,b.x,b.y);
+    ctx.quadraticCurveTo(b.x+3,b.y-3,b.x+9,b.y+f);ctx.stroke();});
+  // distant hills
+  ctx.fillStyle=mix([90,150,130],[70,70,110],day);
+  ctx.beginPath();ctx.moveTo(0,waterY());
+  for(let x=0;x<=W;x+=40)ctx.lineTo(x,waterY()-26-Math.sin(x*.006+2)*30-Math.sin(x*.017)*10);
+  ctx.lineTo(W,waterY());ctx.closePath();ctx.fill();
+  // water
+  const wg=ctx.createLinearGradient(0,waterY(),0,H);
+  wg.addColorStop(0,mix([46,160,200],[38,90,140],day));
+  wg.addColorStop(.35,mix([20,110,165],[18,66,110],day));
+  wg.addColorStop(1,mix([7,55,95],[5,32,62],day));
+  ctx.fillStyle=wg;ctx.fillRect(0,waterY(),W,H-waterY());
+  // sun glitter path
+  ctx.fillStyle='rgba(255,214,120,.35)';
+  for(let i=0;i<46;i++){const gy=waterY()+6+((i*53)%Math.max(60,H-waterY()-20));
+    const gw=14+((i*37)%46)*(1+(gy-waterY())/(H-waterY()));
+    ctx.fillRect(sx-gw/2+Math.sin(t*2.4+i*1.7)*16,gy,gw,2.4);}
+  // surface waves
+  ctx.strokeStyle='rgba(255,255,255,.4)';ctx.lineWidth=2;ctx.beginPath();
+  for(let x=0;x<=W;x+=14){const y=waterY()+Math.sin(x*.045+t*2.6)*2.6;x?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+  ctx.stroke();
+  // seaweed & rocks
+  ctx.strokeStyle='rgba(34,140,90,.75)';ctx.lineWidth=5;ctx.lineCap='round';
+  for(let i=0;i<9;i++){const x=(i+.5)*W/9+Math.sin(i*7)*30,bh=44+(i%4)*20;
+    ctx.beginPath();ctx.moveTo(x,H);
+    ctx.quadraticCurveTo(x+Math.sin(t*1.4+i)*12,H-bh*.6,x+Math.sin(t*1.4+i+1)*18,H-bh);ctx.stroke();}
+  ctx.fillStyle='rgba(60,80,95,.9)';
+  [[.16,34],[.55,48],[.86,38]].forEach(([fx,r])=>{ctx.beginPath();
+    ctx.ellipse(W*fx,H-6,r,r*.42,0,Math.PI,0);ctx.fill();});
+  // bubbles
+  ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=1.2;
+  bubbles.forEach(b=>{b.y-=b.v;b.x+=Math.sin(t*2+b.r*9)*.3;
+    if(b.y<waterY()+8){b.y=H-10;b.x=Math.random()*W;}
+    ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,7);ctx.stroke();});
+  // ambient fish
+  fishes.forEach(f=>{let tx=f.dir;
+    if((G.mode==='waiting'||G.mode==='bite')&&f.curious){
+      const dx=G.bobber.x-f.x;if(Math.abs(dx)>46){f.x+=Math.sign(dx)*1.15;f.dir=Math.sign(dx)||f.dir;}
+      f.y+=((waterY()+64)-f.y)*.02;
+    }else{f.x+=f.v*f.dir;f.y+=Math.sin(t*1.6+f.ph)*.35;}
+    if(f.x<-90||f.x>W+90){Object.assign(f,{x:f.dir>0?-60:W+60,
+      y:waterY()+40+Math.random()*(H-waterY()-90)});}
+    drawFishShape(f.x,f.y,f.s,f.dir,t,.92);});
+  // ripples
+  ripples=ripples.filter(r=>r.a>0);
+  ripples.forEach(r=>{r.r+=1.5;r.a-=.016;ctx.strokeStyle=`rgba(255,255,255,${r.a})`;
+    ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(r.x,r.y,r.r,r.r*.32,0,0,7);ctx.stroke();});
+  // dock + fisher
+  const dx=dockX(),dy=waterY()-6;
+  ctx.fillStyle='#8a5a33';ctx.fillRect(0,dy,dx+56,13);
+  ctx.fillStyle='#6e4525';for(let x=8;x<dx+50;x+=34)ctx.fillRect(x,dy,4,13);
+  [26,dx+30].forEach(x=>ctx.fillRect(x,dy+10,11,H-dy));
+  const fx=dx+8,fy=dy; // fisher silhouette with hat
+  ctx.strokeStyle='#22384a';ctx.lineWidth=7;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(fx,fy);ctx.lineTo(fx-3,fy-34);ctx.stroke();           // legs/body
+  ctx.beginPath();ctx.moveTo(fx-3,fy-30);ctx.lineTo(fx+20,fy-40);ctx.stroke();    // arm
+  ctx.fillStyle='#f2c79b';ctx.beginPath();ctx.arc(fx-4,fy-46,10,0,7);ctx.fill();  // head
+  ctx.fillStyle='#e9c46a';ctx.beginPath();ctx.ellipse(fx-4,fy-53,17,5,0,0,7);ctx.fill();
+  ctx.fillRect(fx-13,fy-64,18,12);                                                  // hat
+  ctx.fillStyle='#e76f51';ctx.fillRect(fx-11,fy-40,17,24);                        // vest
+  // rod
+  const bend=G.mode==='reel'?G.tension*46:(G.mode==='charging'?G.power*22:6);
+  const tipX=fx+118,tipY=fy-118+bend*.55;
+  ctx.strokeStyle='#4a3220';ctx.lineWidth=4;ctx.beginPath();
+  ctx.moveTo(fx+14,fy-42);
+  ctx.quadraticCurveTo(fx+72,fy-108+bend*.2,tipX,tipY);ctx.stroke();
+  G.rodTip={x:tipX,y:tipY};
+  // line + bobber / hooked fish
+  ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1.6;
+  if(G.mode==='casting'){const p=G.castT,
+      x=lerp(tipX,G.targetX,p),y=lerp(tipY,waterY()+6,p)-Math.sin(p*Math.PI)*(90+G.power*90);
+    G.bobber={x,y};ctx.beginPath();ctx.moveTo(tipX,tipY);
+    ctx.quadraticCurveTo((tipX+x)/2,Math.min(tipY,y)-30,x,y);ctx.stroke();
+    drawBobber(x,y);}
+  else if(['waiting','bite'].includes(G.mode)){
+    const plunge=G.mode==='bite'?13:Math.sin(t*3.2)*3;
+    const by=waterY()+5+plunge;ctx.beginPath();ctx.moveTo(tipX,tipY);
+    ctx.quadraticCurveTo((tipX+G.bobber.x)/2,waterY()-46,G.bobber.x,by);ctx.stroke();
+    drawBobber(G.bobber.x,by);
+    if(G.mode==='bite'){ctx.font='900 34px sans-serif';ctx.textAlign='center';
+      ctx.fillStyle='#ffd166';ctx.strokeStyle='#7a3b00';ctx.lineWidth=5;
+      const yy=waterY()-42+Math.sin(t*14)*4;
+      ctx.strokeText('❗',G.bobber.x,yy);ctx.fillText('❗',G.bobber.x,yy);}}
+  else if(G.mode==='reel'&&G.hooked){const h=G.hooked;
+    h.fight+=dt*(1.6+h.s.strength);const surge=Math.sin(h.fight*2.1)+Math.sin(h.fight*5.3)*.5;
+    h.x=lerp(dockX()+120,G.bobber.x,G.fishDist)+surge*16;
+    h.y=lerp(waterY()+16,waterY()+130,G.fishDist)+Math.cos(h.fight*3.1)*12;
+    ctx.beginPath();ctx.moveTo(tipX,tipY);
+    ctx.quadraticCurveTo((tipX+h.x)/2,Math.min(tipY,h.y)-18-G.tension*22,h.x,h.y);ctx.stroke();
+    drawFishShape(h.x,h.y,h.s,h.x>dockX()+140?-1:1,t*1.7);
+    if(Math.random()<.35)ripples.push({x:h.x,y:waterY()+8,r:3,a:.55});}
+  // particles
+  particles=particles.filter(p=>p.life>0);
+  particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.life-=.02;
+    ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.color;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();ctx.globalAlpha=1;});
+  // vignette
+  const vg=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.42,W/2,H/2,Math.max(W,H)*.78);
+  vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(2,18,30,.38)');
+  ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+}
+function drawBobber(x,y){ctx.fillStyle='#ef476f';ctx.beginPath();ctx.arc(x,y,7,Math.PI,0);ctx.fill();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,7,0,Math.PI);ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,.3)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,7,0,7);ctx.stroke();}
+
+/* ---------- main loop ---------- */
+let last=performance.now();
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
+  if(!['menu','over'].includes(G.mode)){G.time-=dt;if(G.time<=0){G.time=0;endGame();}}
+  if(G.mode==='charging'){G.power+=G.powerDir*dt*1.15;
+    if(G.power>=1){G.power=1;G.powerDir=-1;}if(G.power<=0){G.power=0;G.powerDir=1;}}
+  if(G.mode==='casting'){G.castT+=dt*1.7;if(G.castT>=1)landBobber();}
+  if(G.mode==='waiting'&&now>=G.biteAt)bite();
+  if(G.mode==='bite'&&now>G.biteWindow){say('It got away… 🐟💨','Hold to cast again');
+    G.mode='aim';G.power=0;}
+  if(G.mode==='reel'&&G.hooked){const s=G.hooked.s,
+      surge=(Math.sin(G.hooked.fight*2.1)+1)/2; // 0..1 fish pulling
+    if(G.holding){G.tension+=dt*(.34+s.strength*.34+surge*.30);
+      G.fishDist-=dt*(.24-s.strength*.05);if(Math.random()<.5)sfx.reel();}
+    else{G.tension-=dt*.55;G.fishDist+=dt*.045*s.strength;}
+    G.tension=Math.max(0,G.tension);G.fishDist=Math.min(1.12,G.fishDist);
+    if(G.tension>=1)loseFish('💥 The line snapped! Too much tension.');
+    else if(G.fishDist>=1.1)loseFish('🐟 It shook the hook and escaped…');
+    else if(G.fishDist<=.02)resolveCatch();}
+  ctx.save();
+  if(G.shake>0){ctx.translate((Math.random()-.5)*G.shake,(Math.random()-.5)*G.shake);G.shake*=.86;}
+  drawScene(t,dt);ctx.restore();hud();
+  requestAnimationFrame(frame);}
+hud();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
