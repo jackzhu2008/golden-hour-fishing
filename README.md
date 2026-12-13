@@ -1,5 +1,9 @@
 # 🎣 Golden Hour Fishing
 
+[![make.fun](https://make.fun/badge/best-fishing-game-20261213-1200.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200)
+[![rank](https://make.fun/badge/best-fishing-game-20261213-1200/jackzhu2008/golden-hour-fishing/rank.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200)
+[![reward](https://make.fun/badge/best-fishing-game-20261213-1200/jackzhu2008/golden-hour-fishing/reward.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200)
+
 A complete, original browser fishing game built for the make.fun bounty
 "Make the best fishing game". It plays offline in a desktop (or mobile)
 browser from static files — no network requests, no dependencies.
